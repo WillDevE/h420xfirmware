@@ -184,6 +184,7 @@ static inline void gpio_pull(uint32_t base, unsigned pin, unsigned pull) {
 #define ADC_RSQ1          REG32(ADC_BASE + 0x30UL)
 #define ADC_RSQ2          REG32(ADC_BASE + 0x34UL)
 #define ADC_RDATA         REG32(ADC_BASE + 0x4CUL)
+#define ADC_OVSAMPCTL     REG32(ADC_BASE + 0x80UL)
 
 #define ADC_STAT_EOC      (1UL << 1)
 #define ADC_CTL0_SM       (1UL << 8)
@@ -234,7 +235,9 @@ static inline void gpio_pull(uint32_t base, unsigned pin, unsigned pull) {
 #define DWT_CTRL_CYCCNTENA (1UL << 0)
 
 /* ---- misc -------------------------------------------------------------- */
+#ifndef CPU_HZ
 #define CPU_HZ            72000000UL
+#endif
 #define USB_PHY_HZ        48000000UL
 
 static inline void delay_cycles(volatile uint32_t n) {

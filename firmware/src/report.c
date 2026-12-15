@@ -95,6 +95,9 @@ static void fast_send(const uint8_t p[VENDOR_REPORT_LEN]) {
 #endif
 
 static uint8_t pending;
+#if R70_MODES
+uint8_t report_has_pending(void) { return pending; }
+#endif
 static uint8_t payload[VENDOR_REPORT_LEN];
 static uint16_t sequence;
 #if REPORT_KEEPALIVE

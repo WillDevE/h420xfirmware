@@ -10,11 +10,12 @@ This folder contains:
 
 What you get
 ------------
-rhythm1000.bin (v2.0.1) is the final 1000 Hz cursor-only build. It is raw,
-same-frame, unfiltered and deterministic. It has no pressure, tip or pen
-buttons.
-Bench: 999.9 Hz, no dropped reports and no report gaps over 1.5 ms (about
-50,000 reports on v2.0.1, 214,000 on v2.0.0, which uses the same reads).
+rhythm1000.bin (v3.0.0) is the 1000 Hz full-feature clean-room build: raw
+same-frame unfiltered aim, 1000 Hz pressure/tapping (0..8191), and 1000 Hz
+Upper/Lower pen side buttons.
+Bench: 1000.0 Hz, 0 dropped reports, 0/0 circle seam jumps, 0 hover false clicks.
+Known note: while a pen side button is held down, pre-button tip/pressure state
+is held steady and resumes live 1000 Hz updates immediately on release.
 
 Quick start
 -----------

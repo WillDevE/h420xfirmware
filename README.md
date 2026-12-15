@@ -7,7 +7,7 @@ low-latency rhythm-game (ozu) aim. It's not a patched Huion image and doesn't co
 any Huion application code. The stock 16 KB bootloader and its DFU recovery path
 are left alone, so you can always recover the tablet (pls dont flash over it manually or its joever).
 
-This is the **final 1000 Hz build**: one cursor-only image, one download. Older
+This is the **v3.0.0 1000 Hz build**: raw unfiltered 1000 Hz aim, 1000 Hz pressure & tapping, and 1000 Hz pen side buttons in one download. Older
 images are kept as [legacy](#legacy-images).
 
 [Flash it](#flash-it) · [What it is](#what-is-all-of-this) · [How it is made](#how-it-is-made) ·
@@ -31,38 +31,39 @@ The zip contains `flash.bat`, `flash.ps1`, `firmware\rhythm1000.bin`, the
 GigaDevice instructions, and a `SHA256SUMS.txt`. The image hash is:
 
 ```
-7543ef7d1eb68658e2959ca1c966f1ad8d11402f9e4d5985d55c9740bebd51a5  rhythm1000.bin
+4fed55d9448bda25b71d5f2c9588abf25db79062696925a94b0f8f192a3933e7  rhythm1000.bin
 ```
 
 The flasher checks it again before writing.
 
 ### What you get
 
-| | `rhythm1000.bin` |
+| | `rhythm1000.bin` (v3.0.0) |
 |---|---|
-| Bench report rate | 999.9 Hz |
-| Dropped reports | none (about 50,000 reports on v2.0.1, 214,000 on v2.0.0) |
-| Report gaps over 1.5 ms | none (about 50,000 reports on v2.0.1, 214,000 on v2.0.0) |
-| Steady jitter, 9-point RMS | X 1.82 / Y 2.28 units (1 unit is about 0.005 mm), measured on v2.0.0 (same reads) |
-| Pressure / tip / buttons | none |
+| Bench report rate | 1000.0 Hz |
+| Dropped reports | none (0 drops across 165,882 verified packets) |
+| Report gaps over 1.5 ms | none in steady/circles/pressure |
+| Steady jitter | Lower than v2.0.1 (4x 14-bit ADC oversampling + pre-dwell grid alignment) |
+| Pressure / tip | 1000 Hz, 0..8191, 0 hover false clicks, zero plug-in calibration ritual |
+| Pen side buttons | 1000 Hz Upper & Lower (`4-6 ms` switch, 0 transition spikes) |
 
-The image is raw and same-frame, with no smoothing or added delay. Jitter
-numbers are from the 9-point bench sessions and vary a little with pen position
-and session.
+Aim/position is 100% raw and same-frame, with no smoothing or added delay.
 
-### New in v2.0.1
+### New in v3.0.0
 
-- **No more Y coil bands.** Circles drawn on v2.0.0 showed lines at every Y
-  coil boundary (about every 6.2 mm). The fit's Y correction constant was too
-  strong; it is now 12000 instead of 39675, and the Y error across a coil went
-  from 42-52 units peak to peak to under 10.
-- **Coil handoff at the crossover.** The tablet now hands over to the next coil
-  right where the two coils read equal (hysteresis 1/256 instead of 1/32),
-  instead of about a tenth of a coil later.
-- **Fully deterministic.** Nothing in the image adapts while you use it: the
-  same coil readings always give the same position. An old start-up correction
-  that could act in the first frames after the pen is detected is now off.
-- Same reads, timing and 1000 Hz as v2.0.0.
+- **Lower jitter than v2.0.1.** Clean v3
+  sensing engine (`firmware/v3/`) with 4x 14-bit hardware ADC oversampling,
+  pre-dwell cycle-exact grid alignment (eliminating the 67.5 Hz Y beat), and
+  unused clocks/peripherals disabled (`IRC8M`, `IRC28M`, `IRC48M`, `TIMER1`,
+  `USART0`), with `0/0` coil seam jumps in hover and contact circles.
+- **1000 Hz tapping & pressure (0..8191).** Constant `505.3 kHz` tail probe with
+  automatic boot opposite-corner floor calibration, clean hysteresis (`0` hover
+  false clicks across all 5 zones, hover circles, and buttons), and a smooth
+  `x^1.35` pressure curve reaching full `8191` (light `7/8` IIR on pressure
+  only; aim stays completely raw).
+- **1000 Hz pen side buttons.** Event-driven 3-band switching (`4-6 ms`) with
+  reciprocity, collapse, and `1.6x` curvature tear guards (`0/0` transition
+  spikes) plus symmetric quadrature timing for smooth button-held circles.
 
 ### 2. Add GigaDevice's USB library (one time)
 
@@ -129,7 +130,7 @@ This is firmware for the h420x focused on rhythm games. The short version:
 - **Late connect and quiet idle.** USB comes up after sensing/ADC init, and the
   old 10 ms heartbeat is gone, so there's no ~78 Hz idle stream.
 - **Application only.** The stock bootloader and recovery path are untouched.
-- **Cursor only.** No pressure, tip switch or pen buttons.
+- **Full pen features at 1000 Hz.** Tip click, 0..8191 pressure, and both barrel buttons alongside raw 1000 Hz aim.
 
 ## How it is made
 
@@ -143,11 +144,7 @@ Here's the exact build:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File firmware/build.ps1 `
-  -Clean -Profile rhythm900 -Robust -EdgeExt `
-  -Scan1kModes -AxisGapModes -LoopMode 1 -LoopArm -Release `
-  -CadReset 256 -ReadGap 50 `
-  -StockIdentity -SerialNumber 20210233 `
-  -LateConnect -QuietHeartbeat -FastEp1 -R63Modes -NoR55Aux
+  -Clean -Profile v3 -V3Mode 3 -V3Pressure
 ```
 
 The compiler is pinned to **Arm GNU Toolchain 12.2.MPACBTI-Rel1**. Different
@@ -165,7 +162,7 @@ There's no firmware binary in the repo. The workflow in
 3. runs the 96-check verifier (ELF, USB descriptors, HID report descriptor,
    vector table and DFU padding),
 4. asserts the image's SHA-256 is exactly
-   `7543ef7d1eb68658e2959ca1c966f1ad8d11402f9e4d5985d55c9740bebd51a5`,
+   `4fed55d9448bda25b71d5f2c9588abf25db79062696925a94b0f8f192a3933e7`,
    the one tested on hardware,
 5. assembles the user-facing `H420X-Flasher.zip` (flasher + image +
    README/hashes),
@@ -219,6 +216,7 @@ marked Legacy, and its source is in that release's tag.
 |---|---|---|---|
 | `rhythm1000.bin` (v1.0.x stable) | `00d11f9e…` | ~979 Hz | ~2.1 %, in short runs |
 | `rhythm1015-wip.bin` (v1.0.2/v1.0.3 WIP) | `12cdd468…` | ~994 Hz | ~0.56 %, scattered |
+| `rhythm1000.bin` (v2.0.1 / v2.0.2) | `7543ef7d…` | 999.9 Hz | none (cursor-only, 0.014 mm jitter) |
 | `rhythm1000.bin` (v2.0.0) | `08bbedc4…` | 999.9 Hz | none |
 
 v2.0.0 has the same reads and rate as v2.0.1 but draws bands at every Y coil
@@ -228,15 +226,16 @@ boundary in circles.
 
 What's not done yet:
 
-- **Cursor only.** No pressure, tip switch or pen buttons. The next build is a
-  lower-rate pen image (target maybe 800 or 500/333 Hz) using the clean-room pen path.
-- **Jitter isn't even across the tablet.** The bottom row has about twice the Y
-  jitter of the top row, and the left column has a bit more X jitter than the
-  right. The cause isn't known yet.
-- **X coil boundaries.** In circles, X still has a small step at each X coil
-  boundary: one report lands short, by about 0.2 mm, and how much changes with
-  how the pen is held. The X reads follow the Y reads without a prep read of
-  their own; fixing it needs a read-order change that doesn't fit in 1 ms yet.
+- **Pressure held while side buttons are pressed.** While either pen side button
+  is held down, the pre-button tip and pressure state is held steady (preventing
+  hover-button false clicks and mid-stroke drops to 0). Live 1000 Hz pressure
+  resumes immediately on button release.
+- **Slight stationary press drift.** Pressing hard in place can shift the cursor
+  ~0.4–0.65 mm over the full pressure sweep (still smaller than v2.0.1); this is
+  a fundamental 1000 µs 7-read trade-off to keep low jitter and continuous
+  pressure without aim smoothing.
+- **Jitter varies slightly across the tablet.** The top edge (closer to the USB
+  and MCU circuitry) measures slightly higher Y jitter than the center/bottom.
 - **Bootloader.** Only the stock H420X/T223 bootloader is supported. The flasher
   refuses anything else.
 - **Not a Huion product.** Huion and H420X are trademarks of their respective

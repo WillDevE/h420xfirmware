@@ -1,4 +1,4 @@
-# H420X / T223 firmware installer - plain text, read it before running.
+﻿# H420X / T223 firmware installer - plain text, read it before running.
 #
 # What it does, in order (nothing else):
 #   1. Checks the chosen .bin against SHA256SUMS.txt, and checks its size and vector table.
@@ -57,7 +57,7 @@ if ([IntPtr]::Size -ne 4) { Fail 'Start this through flash.bat (it needs 32-bit 
 # ---------- 1. choose and check the firmware file ----------
 $Order = @('rhythm1000.bin')
 $Descriptions = @{
-    'rhythm1000.bin' = 'Final 1000 Hz, cursor only - raw unfiltered'
+    'rhythm1000.bin' = 'v3.0.0 1000 Hz - raw aim + 1000 Hz pressure + side buttons'
 }
 $listed = @{}   # file name -> SHA-256, from SHA256SUMS.txt
 foreach ($line in Get-Content (Join-Path $Here 'SHA256SUMS.txt')) {

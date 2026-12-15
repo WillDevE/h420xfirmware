@@ -11,6 +11,9 @@
 void report_init(void);
 void report_publish(int32_t x, int32_t y, uint16_t pressure, uint8_t status);
 void report_task(void);
+#if defined(R70_MODES) && R70_MODES
+uint8_t report_has_pending(void);
+#endif
 
 /* True when a report is waiting for the endpoint. */
 int report_pending(void);

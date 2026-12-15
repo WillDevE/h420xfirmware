@@ -13,6 +13,126 @@
 
 #include <stdint.h>
 
+#ifndef R64_MODES
+#define R64_MODES 0
+#endif
+/* A fixed control compiles the unmodified RC7 path, including its table.
+ * The runtime rotation uses R64's seven rows. */
+#if R64_MODES && (!defined(LOOP_MODE_FIXED) || LOOP_MODE_FIXED != 1)
+#define R64_PROBE 1
+#else
+#define R64_PROBE 0
+#endif
+
+#ifndef R65_MODES
+#define R65_MODES 0
+#endif
+/* Round 65 reuses the R64 probe machinery (and its fixed-mode-1 RC7 rule) with
+ * position reads pinned at 139 cycles, the probe on the Y center coil, a
+ * same-frame normalization option, held pressure and a post-publish fit. */
+#if R65_MODES && R64_PROBE
+#define R65_PROBE 1
+#else
+#define R65_PROBE 0
+#endif
+
+#ifndef R66_MODES
+#define R66_MODES 0
+#endif
+/* Round 66: R65 pressure only (no barrel buttons). The probe window never
+ * goes below bin 7, a peak pinned at the window's lowest or highest allowed
+ * bin is a valid hover / full-pressure result, no previous-peak gate, a wider
+ * pressure scale, optional tip hysteresis and a raw diagnostic row. */
+#if R66_MODES && R65_PROBE
+#define R66_PROBE 1
+#else
+#define R66_PROBE 0
+#endif
+
+#ifndef R67_MODES
+#define R67_MODES 0
+#endif
+/* Round 67: the Y0 read is identical on every frame (fixed excitation bin and
+ * receive coil). R65/R66 rotated its bin, and the Y fit moved with the Y0 bin
+ * of each frame (up to +-120 units; Y RMS 85-330 vs RC7 2-5). Pressure comes
+ * from that one fixed bin every frame: Y0 / Y center read (same TX/RX pair),
+ * through a fixed per-bin map. */
+#if R67_MODES && R66_PROBE
+#define R67_PROBE 1
+#else
+#define R67_PROBE 0
+#endif
+
+#ifndef R68_MODES
+#define R68_MODES 0
+#endif
+/* Round 68: the probe leaves the Y0 slot. The RC7 preparation read is restored
+ * (bin 9, every frame) but becomes burst-only: its ADC sample is discarded by
+ * the fit, and skipping the 56 us aperture funds one short tail probe read
+ * after X3 at bin 11. Rows 3/4 use that probe every frame; row 5 keeps the
+ * RC7 prep and takes a bin-9 tip from the Y0 sample on the Y centre coil. */
+#if R68_MODES && R67_PROBE
+#define R68_PROBE 1
+#else
+#define R68_PROBE 0
+#endif
+
+#ifndef R69_MODES
+#define R69_MODES 0
+#endif
+/* Round 69: the probe's time comes from the six used reads (a phase-safe burst
+ * cut) instead of the preparation read; the probe is a tail read after X3 at
+ * bin 10 with a longer ring-decay gap. Builds on the round 68 tail-probe
+ * machinery. */
+#if R69_MODES && R68_PROBE
+#define R69_PROBE 1
+#else
+#define R69_PROBE 0
+#endif
+
+#if R64_PROBE
+/* Configure only the existing discarded Y0 slot; bin 0 disables retuning.
+ * R65: near_rx 0 = Y center-2 (normal prep coil), 1 = center-1, 2 = center,
+ * applied to Y0 on every frame, probing or not.
+ * R64: near_rx selects Y center-1 rather than the normal center-2 prep coil. */
+void sensing_set_probe(uint8_t bin, uint8_t near_rx, uint8_t follow);
+#if R65_PROBE
+void sensing_probe_cache_reset(void);
+#endif
+#endif
+
+#if R68_PROBE
+/* Round 68 row value: 0 = RC7, 1 = prep burst-only, 2 = prep burst-only + 8p
+ * tail probe, 3 = prep burst-only + 12p tail probe, 4 = bin-9 tip only. */
+void sensing_set_r68(uint8_t mode);
+uint16_t sensing_r68_probe(void);    /* tail probe sample of the latest cadence frame */
+uint8_t sensing_r68_probe_ok(void);  /* the tail probe read ran and returned non-zero */
+uint8_t sensing_r68_probe_ran(void); /* the tail probe read ran this frame */
+uint8_t sensing_r68_pulses(void);    /* tail probe pulses of the current row (0 = none) */
+#endif
+
+#if defined(R70_MODES) && R70_MODES
+/* Sample the same coil pair as Y2 after the position report has been armed.
+ * Zero means the probe missed its slot or returned an invalid sample. */
+uint16_t sensing_r70_probe(uint8_t x_center, uint8_t y_center, uint32_t next_in);
+#if defined(R80_MODES) && R80_MODES
+void sensing_set_r80(uint16_t y_gap, uint16_t x1_gap, uint8_t prep_match);
+#if defined(R81_MODES) && R81_MODES
+void sensing_set_r81_prep(uint16_t extra);
+#endif
+#if defined(R82_MODES) && R82_MODES
+void sensing_set_r82(uint8_t prep_pulses, uint8_t prep_step_rx, uint8_t used_pulses,
+                     uint32_t used_adc1, uint32_t pad);
+#endif
+#if defined(R85_MODES) && R85_MODES
+void sensing_set_r85_prep_low(uint8_t low);
+#if R90_MODES
+void sensing_set_r90_prep_extra(uint16_t extra);
+#endif
+#endif
+#endif
+#endif
+
 #define AXIS_X 0U
 #define AXIS_Y 1U
 

@@ -31,7 +31,15 @@
 
 extern const uint8_t h420x_device_descriptor[18];
 extern const uint8_t h420x_config_descriptor[CONFIG_TOTAL_LEN];
-extern const uint8_t h420x_report_vendor[18];
+#ifndef WEBCFG
+#define WEBCFG 0
+#endif
+#if WEBCFG
+#define VENDOR_REPORT_DESC_LEN  28U   /* + settings feature report ID 9 */
+#else
+#define VENDOR_REPORT_DESC_LEN  18U
+#endif
+extern const uint8_t h420x_report_vendor[VENDOR_REPORT_DESC_LEN];
 extern const uint8_t h420x_report_digitizer[93];
 extern const uint8_t h420x_report_keyboard[40];
 

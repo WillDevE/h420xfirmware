@@ -86,9 +86,47 @@ param(
     [switch]$R61Modes,
     [switch]$R62Modes,
     [switch]$R63Modes,
+    [switch]$R64Modes,
+    [switch]$R65Modes,
+    [switch]$R66Modes,
+    [switch]$R67Modes,
+    [switch]$R68Modes,
+    [switch]$R69Modes,
+    [switch]$R70Modes,
+    [switch]$R71Modes,
+    [switch]$R72Modes,
+    [switch]$R73Modes,
+    [switch]$R75Modes,
+    [switch]$R75Dwell,
+    [switch]$R76Modes,
+    [switch]$R77Modes,
+    [switch]$R78Modes,
+    [switch]$R79Modes,
+    [switch]$R80Modes,
+    [switch]$R81Modes,
+    [switch]$R82Modes,
+    [switch]$R83Modes,
+    [switch]$R84Modes,
+    [switch]$R85Modes,
+    [switch]$R86Modes,
+    [switch]$R87Modes,
+    [switch]$R87bModes,
+    [switch]$R87cModes,
+    [switch]$R87dModes,
+    [switch]$R88Modes,
+    [switch]$R88bModes,
+    [switch]$R90Rotate,
+    [int]$R90Mode = -1,
+    [switch]$R91Rotate,
+    [switch]$R92Modes,
+    [switch]$R88cModes,
+    [switch]$WebConfig,
+    [string]$OutputDirectory = '',
     [switch]$NoR55Aux,
     [int]$DigitizerInterval = 0,
-    [ValidateSet('m0', 'rhythm750', 'rhythm900', 'pen500')]
+    [int]$V3Mode = -1,
+    [switch]$V3Pressure,
+    [ValidateSet('m0', 'rhythm750', 'rhythm900', 'pen500', 'v3')]
     [string]$Profile = 'm0'
 )
 
@@ -97,6 +135,60 @@ param(
 if ($GapModes -or $ConvModes -or $JitterModes -or $AxisGapModes) { $Scan1kModes = $true }
 # Round 56 is built on the round 55 machinery (grid, exact landings, R55 aux): imply it, so the
 # -R55Modes validation below applies; the file name carries only _r56modes.
+# Round 65 is the R64 probe machinery with the RC7 position path; fixed -LoopMode 1 is RC7 byte for byte.
+# Round 75 keeps round 73's position path, confidence gate and raw snapshot aux, and changes only
+# the pressure exit logic; row 3 adds the 7/8 knee and the raised dip gain.
+if ($R91Rotate -and ($R90Rotate -or $R90Mode -ge 0)) { throw '-R91Rotate replaces the R90 modes' }
+if ($R92Modes -and ($R82Modes -or $R81Modes -or $R88bModes -or $R90Rotate -or $R90Mode -ge 0 -or $R91Rotate -or -not $R80Modes)) { throw '-R92Modes is the R80 RC path: use it with -R80Modes only' }
+if ($R90Rotate -or $R90Mode -ge 0 -or $R91Rotate) { $R88bModes = $true }
+if ($R88cModes) { $R88bModes = $true }
+if ($R88bModes) { $R88Modes = $true }
+if ($R88Modes) { $R87dModes = $true }
+if ($R87dModes) { $R87cModes = $true }
+if ($R87cModes) { $R87bModes = $true }
+if ($R87bModes) { $R87Modes = $true }
+if ($R87Modes) { $R86Modes = $true }
+if ($R86Modes) { $R85Modes = $true }
+if ($R85Modes) { $R84Modes = $true }
+if ($R84Modes) { $R83Modes = $true }
+if ($R83Modes) { $R82Modes = $true }
+if ($R82Modes) { $R80Modes = $true }
+if ($R81Modes) { $R80Modes = $true }
+if ($R80Modes) { $R79Modes = $true }
+if ($R79Modes) { $R78Modes = $true }
+if ($R78Modes) { $R77Modes = $true }
+if ($R77Modes) { $R76Modes = $true }
+if ($R76Modes) {
+    if (($LoopMode -ne 3 -and -not ($R80Modes -and $LoopMode -eq 2)) -or $R75Dwell) { throw '-R76Modes uses fixed row 3 (R80: row 2 rotation) without -R75Dwell' }
+    $R75Modes = $true
+}
+if ($R75Dwell) { $R75Modes = $true }
+if ($R75Modes) { $R73Modes = $true }
+if ($R73Modes) { $R72Modes = $true }
+if ($R72Modes) {
+    if ($LoopMode -ne 2 -and $LoopMode -ne 3) { throw '-R72Modes uses fixed rows 2 and 3' }
+    $R71Modes = $true
+    $R70Modes = $true
+} elseif ($R71Modes) {
+    if ($LoopMode -ne 2 -and $LoopMode -ne 4) { throw '-R71Modes uses fixed rows 2 and 4' }
+    $R70Modes = $true
+}
+if ($R70Modes) {
+    if ($R66Modes -or $R67Modes -or $R68Modes -or $R69Modes -or -not $AxisGapModes -or -not $FastEp1 -or -not $LoopArm -or $ReadGap -ne 50 -or $LoopMode -lt 2 -or $LoopMode -gt 4) {
+        throw '-R70Modes uses fixed rows 2..4 with -AxisGapModes -ReadGap 50 -FastEp1 -LoopArm'
+    }
+    $R65Modes = $true
+}
+if ($R69Modes) { $R68Modes = $true }
+if ($R68Modes) { $R67Modes = $true }
+if ($R67Modes) { $R66Modes = $true }
+if ($R66Modes) { $R65Modes = $true }
+if ($R65Modes) { $R64Modes = $true }
+if ($R64Modes) {
+    if ($R61Modes -or $R62Modes -or $Smooth -or $Telemetry -or $Profile -ne 'rhythm900') { throw '-R64Modes requires learner-free, unsmoothed rhythm900 without telemetry' }
+    if ($LoopMode -eq 0) { throw '-R64Modes fixed rows are 1..7; omit -LoopMode for rotation' }
+    $R63Modes = $true
+}
 if ($R63Modes) { $R60Modes = $true }   # round 63: deterministic handoff, R60 table format, no R61 scale / learner code
 if ($R62Modes) { $R61Modes = $true }   # round 62 reuses the round 61 scale / learner machinery
 if ($R61Modes) { $R60Modes = $true }   # round 61 builds on round 60 (per-mode Y cubic weight) and everything below
@@ -169,6 +261,7 @@ $FirmwareRoot = $PSScriptRoot
 $SrcDir       = Join-Path $FirmwareRoot 'src'
 $TusbDir      = Join-Path $FirmwareRoot 'third_party\tinyusb'
 $BuildDir     = Join-Path $FirmwareRoot 'build'
+if ($OutputDirectory) { $BuildDir = [System.IO.Path]::GetFullPath($OutputDirectory) }
 $ProfileTag   = $Profile + $(if ($Diag) { '-diag' } else { '' }) + $(if ($Telemetry) { '-telemetry' } else { '' }) + $(if ($FastPressure) { '-fastp' } else { '' }) + $(if ($SysInit) { '-sysinit' } else { '' }) + $(if ($Smooth) { '-smooth' } else { '' }) + $(if ($Robust) { '-robust' } else { '' }) + $(if ($NoCal) { '-nocal' } else { '' }) + $(if ($Lab) { '-lab' } else { '' }) + $(if ($EarlyRecenter) { '-early' } else { '' }) + $(if ($EdgeExt) { '-edge' } else { '' }) + $(if ($AdcStock) { '-adcstock' } else { '' }) + $(if ($AddrClear) { '-addrclear' } else { '' }) + $(if ($Pa15Fast) { '-pa15fast' } else { '' }) + $(if ($PinsStock) { '-pinsstock' } else { '' }) + $(if ($Spectrum) { '-spectrum' } else { '' }) + $(if ($LedHold) { '-ledhold' } else { '' }) + $(if ($Anchor) { '-anchor' } else { '' }) + $(if ($ReadGap -gt 0) { '-gap' + $ReadGap } else { '' }) + $(if ($Scan1kModes) { '-scan1k' } elseif ($RateModes) { '-rate800' } elseif ($FineModes) { '-fine' } elseif ($SamptModes) { '-sampt' } elseif ($Modes) { '-modes26' } else { '' }) + $(if ($LoopMode -ge 0) { if ($Scan1kModes) { '-scan1kmode' + $LoopMode } elseif ($RateModes) { '-rate800mode' + $LoopMode } elseif ($FineModes) { '-finemode' + $LoopMode } elseif ($SamptModes) { '-samptmode' + $LoopMode } else { '-r26mode' + $LoopMode } } else { '' }) + $(if ($LoopWarm) { '-warm' } else { '' }) + $(if ($LoopArm) { '-arm' } else { '' }) + $(if ($Diag18) { '-diag18' } else { '' }) + $(if ($NoUartLog) { '-nouart' } else { '' }) + $(if ($Release) { '-release' } else { '' }) + $(if ($StockIdentity) { '-stockid' } else { '' }) + $(if ($FrameAux) { '-frameaux' } else { '' }) + $(if ($WaveAux) { '-waveaux' } else { '' }) + $(if ($PhaseModes) { '-phase' } else { '' }) + $(if ($OrderModes) { '-order' } else { '' }) + $(if ($SettleModes) { '-settle' } else { '' }) + $(if ($YPrepModes) { '-yprep' } else { '' }) + $(if ($GapModes) { '-gapmodes' } else { '' }) + $(if ($ConvModes) { '-convmodes' } else { '' }) + $(if ($JitterModes) { '-jitmodes' } else { '' }) + $(if ($AxisGapModes) { '-axisgapmodes' } else { '' }) + $(if ($LateConnect) { '-lateconnect' } else { '' }) + $(if ($QuietHeartbeat) { '-quiet' } else { '' }) + $(if ($BcdDevice -ne 0) { '-bcd' + ('{0:X4}' -f $BcdDevice) } else { '' }) + $(if ($SerialNumber -ne 0) { '-sn' + $SerialNumber } else { '' }) + $(if ($CadReset -gt 0) { '-cadreset' + $CadReset } else { '' }) + $(if ($FrameFloorUs -ne 0) { '-ff' + $FrameFloorUs } else { '' }) + $(if ($ConvBudget -gt 0) { '-cb' + $ConvBudget } else { '' })
 if ($Pa2Cyc -gt 0) { $ProfileTag += '_pa2' + $Pa2Cyc }
 if ($SofLock) { $ProfileTag += '_sof' }
@@ -178,8 +271,13 @@ if ($SofLeadUs -ge 0) { $ProfileTag += '_sl' + $SofLeadUs }
 if ($InLock) { $ProfileTag += '_in' }
 if ($InEpsUs -ge 0) { $ProfileTag += '_ie' + $InEpsUs }
 if ($DigitizerInterval -gt 0) { $ProfileTag += '_dig' + $DigitizerInterval }
-if ($R63Modes) { $ProfileTag += '_r63modes' } elseif ($R62Modes) { $ProfileTag += '_r62modes' } elseif ($R61Modes) { $ProfileTag += '_r61modes' } elseif ($R60Modes) { $ProfileTag += '_r60modes' } elseif ($R59Modes) { $ProfileTag += '_r59modes' } elseif ($R58Modes) { $ProfileTag += '_r58modes' } elseif ($R57Modes) { $ProfileTag += '_r57modes' } elseif ($R56Modes) { $ProfileTag += '_r56modes' } elseif ($R55Modes) { $ProfileTag += '_r55modes' }
+if ($R69Modes) { $ProfileTag += '_r69modes' } elseif ($R68Modes) { $ProfileTag += '_r68modes' } elseif ($R67Modes) { $ProfileTag += '_r67modes' } elseif ($R66Modes) { $ProfileTag += '_r66modes' } elseif ($R65Modes) { $ProfileTag += '_r65modes' } elseif ($R64Modes) { $ProfileTag += '_r64modes' } elseif ($R63Modes) { $ProfileTag += '_r63modes' } elseif ($R62Modes) { $ProfileTag += '_r62modes' } elseif ($R61Modes) { $ProfileTag += '_r61modes' } elseif ($R60Modes) { $ProfileTag += '_r60modes' } elseif ($R59Modes) { $ProfileTag += '_r59modes' } elseif ($R58Modes) { $ProfileTag += '_r58modes' } elseif ($R57Modes) { $ProfileTag += '_r57modes' } elseif ($R56Modes) { $ProfileTag += '_r56modes' } elseif ($R55Modes) { $ProfileTag += '_r55modes' }
 if ($NoR55Aux) { $ProfileTag += '_noaux' }
+if ($R88cModes) { $ProfileTag += '_r88cmodes' } elseif ($R88bModes) { $ProfileTag += '_r88bmodes' } elseif ($R88Modes) { $ProfileTag += '_r88modes' } elseif ($R87dModes) { $ProfileTag += '_r87dmodes' } elseif ($R87cModes) { $ProfileTag += '_r87cmodes' } elseif ($R87bModes) { $ProfileTag += '_r87bmodes' } elseif ($R87Modes) { $ProfileTag += '_r87modes' } elseif ($R86Modes) { $ProfileTag += '_r86modes' } elseif ($R85Modes) { $ProfileTag += '_r85modes' } elseif ($R84Modes) { $ProfileTag += '_r84modes' } elseif ($R83Modes) { $ProfileTag += '_r83modes' } elseif ($R82Modes) { $ProfileTag += '_r82modes' } elseif ($R81Modes) { $ProfileTag += '_r81modes' } elseif ($R80Modes) { $ProfileTag += '_r80modes' } elseif ($R79Modes) { $ProfileTag += '_r79modes' } elseif ($R78Modes) { $ProfileTag += '_r78modes' } elseif ($R77Modes) { $ProfileTag += '_r77modes' } elseif ($R76Modes) { $ProfileTag += '_r76modes' } elseif ($R75Modes) { $ProfileTag += '_r75modes' } elseif ($R73Modes) { $ProfileTag += '_r73modes' } elseif ($R72Modes) { $ProfileTag += '_r72modes' } elseif ($R71Modes) { $ProfileTag += '_r71modes' } elseif ($R70Modes) { $ProfileTag += '_r70modes' }
+if ($R92Modes) { $ProfileTag += '_r92' }
+if ($R91Rotate) { $ProfileTag += '_r91rot' } elseif ($R90Rotate) { $ProfileTag += '_r90rot' } elseif ($R90Mode -ge 0) { $ProfileTag += "_r90m$R90Mode" }
+if ($WebConfig) { $ProfileTag += '_webcfg' }
+if ($Profile -eq 'v3') { $ProfileTag += $(if ($V3Mode -ge 0) { "_m$V3Mode" } else { '_rot' }) + $(if ($V3Pressure) { '_press' } else { '' }) }
 $ObjDir       = Join-Path $BuildDir ("obj\" + $ProfileTag)
 $LdScript     = Join-Path $FirmwareRoot 'ld\h420x_app.ld'
 
@@ -188,6 +286,7 @@ switch ($Profile) {
     'rhythm750' { $ProfileNum = 1; $Prefix = 'h420x_rhythm750' }
     'rhythm900' { $ProfileNum = 2; $Prefix = 'h420x_rhythm900' }
     'pen500'    { $ProfileNum = 3; $Prefix = 'h420x_pen500' }
+    'v3'        { $ProfileNum = 5; $Prefix = $(if ($V3Mode -ge 0) { "h420x_v3_m$V3Mode" } else { 'h420x_v3_rot' }) + $(if ($V3Pressure) { '_press' } else { '' }) }
 }
 if ($Diag) { $Prefix = $Prefix + '_diag' }
 if ($Telemetry) { $Prefix = $Prefix + '_telemetry' }
@@ -240,8 +339,12 @@ if ($SofLeadUs -ge 0) { $Prefix = $Prefix + '_sl' + $SofLeadUs }
 if ($InLock) { $Prefix = $Prefix + '_in' }
 if ($InEpsUs -ge 0) { $Prefix = $Prefix + '_ie' + $InEpsUs }
 if ($DigitizerInterval -gt 0) { $Prefix = $Prefix + '_dig' + $DigitizerInterval }
-if ($R63Modes) { $Prefix = $Prefix + '_r63modes' } elseif ($R62Modes) { $Prefix = $Prefix + '_r62modes' } elseif ($R61Modes) { $Prefix = $Prefix + '_r61modes' } elseif ($R60Modes) { $Prefix = $Prefix + '_r60modes' } elseif ($R59Modes) { $Prefix = $Prefix + '_r59modes' } elseif ($R58Modes) { $Prefix = $Prefix + '_r58modes' } elseif ($R57Modes) { $Prefix = $Prefix + '_r57modes' } elseif ($R56Modes) { $Prefix = $Prefix + '_r56modes' } elseif ($R55Modes) { $Prefix = $Prefix + '_r55modes' }
+if ($R69Modes) { $Prefix = $Prefix + '_r69modes' } elseif ($R68Modes) { $Prefix = $Prefix + '_r68modes' } elseif ($R67Modes) { $Prefix = $Prefix + '_r67modes' } elseif ($R66Modes) { $Prefix = $Prefix + '_r66modes' } elseif ($R65Modes) { $Prefix = $Prefix + '_r65modes' } elseif ($R64Modes) { $Prefix = $Prefix + '_r64modes' } elseif ($R63Modes) { $Prefix = $Prefix + '_r63modes' } elseif ($R62Modes) { $Prefix = $Prefix + '_r62modes' } elseif ($R61Modes) { $Prefix = $Prefix + '_r61modes' } elseif ($R60Modes) { $Prefix = $Prefix + '_r60modes' } elseif ($R59Modes) { $Prefix = $Prefix + '_r59modes' } elseif ($R58Modes) { $Prefix = $Prefix + '_r58modes' } elseif ($R57Modes) { $Prefix = $Prefix + '_r57modes' } elseif ($R56Modes) { $Prefix = $Prefix + '_r56modes' } elseif ($R55Modes) { $Prefix = $Prefix + '_r55modes' }
 if ($NoR55Aux) { $Prefix = $Prefix + '_noaux' }
+if ($R88cModes) { $Prefix += '_r88cmodes' } elseif ($R88bModes) { $Prefix += '_r88bmodes' } elseif ($R88Modes) { $Prefix += '_r88modes' } elseif ($R87dModes) { $Prefix += '_r87dmodes' } elseif ($R87cModes) { $Prefix += '_r87cmodes' } elseif ($R87bModes) { $Prefix += '_r87bmodes' } elseif ($R87Modes) { $Prefix += '_r87modes' } elseif ($R86Modes) { $Prefix += '_r86modes' } elseif ($R85Modes) { $Prefix += '_r85modes' } elseif ($R84Modes) { $Prefix += '_r84modes' } elseif ($R83Modes) { $Prefix += '_r83modes' } elseif ($R82Modes) { $Prefix += '_r82modes' } elseif ($R81Modes) { $Prefix += '_r81modes' } elseif ($R80Modes) { $Prefix += '_r80modes' } elseif ($R79Modes) { $Prefix += '_r79modes' } elseif ($R78Modes) { $Prefix += '_r78modes' } elseif ($R77Modes) { $Prefix += '_r77modes' } elseif ($R76Modes) { $Prefix += '_r76modes' } elseif ($R75Modes) { $Prefix += '_r75modes' } elseif ($R73Modes) { $Prefix += '_r73modes' } elseif ($R72Modes) { $Prefix += '_r72modes' } elseif ($R71Modes) { $Prefix += '_r71modes' } elseif ($R70Modes) { $Prefix += '_r70modes' }
+if ($R92Modes) { $Prefix += '_r92' }
+if ($R91Rotate) { $Prefix += '_r91rot' } elseif ($R90Rotate) { $Prefix += '_r90rot' } elseif ($R90Mode -ge 0) { $Prefix += "_r90m$R90Mode" }
+if ($WebConfig) { $Prefix += '_webcfg' }
 
 $AppBinSize   = 32000          # 0x7D00, the stock DFU application window
 $AppFlashBase = 0x08004000
@@ -262,14 +365,24 @@ $Objdump = Find-Tool 'arm-none-eabi-objdump' (Join-Path (Split-Path $Gcc) 'arm-n
 $Nm      = Find-Tool 'arm-none-eabi-nm'      (Join-Path (Split-Path $Gcc) 'arm-none-eabi-nm.exe')
 
 if ($Clean -and (Test-Path $BuildDir)) {
-    Remove-Item -Recurse -Force $BuildDir
+    if ($R64Modes) { throw 'R64 evidence must not be overwritten: choose a new -OutputDirectory' }
+    $resolvedBuild = [System.IO.Path]::GetFullPath($BuildDir)
+    if ($resolvedBuild -ne [System.IO.Path]::GetFullPath((Join-Path $FirmwareRoot 'build'))) { throw 'Refusing to clean a non-default build directory' }
+    Remove-Item -LiteralPath $resolvedBuild -Recurse -Force
 }
 New-Item -ItemType Directory -Force -Path $ObjDir | Out-Null
 
 # ---------------------------------------------------------------------------
 # Source list
 # ---------------------------------------------------------------------------
-$AppSources = @(Get-ChildItem -Path $SrcDir -Filter '*.c' -File | Sort-Object Name)
+if ($Profile -eq 'v3') {
+    $V3Dir = Join-Path $FirmwareRoot 'v3'
+    $SharedNames = @('startup_gd32f350.c', 'minilibc.c', 'usb_descriptors.c', 'report.c', 'sensing_tables.c')
+    $AppSources = @($SharedNames | ForEach-Object { Get-Item (Join-Path $SrcDir $_) }) +
+                  @(Get-ChildItem -Path $V3Dir -Filter '*.c' -File | Sort-Object Name)
+} else {
+    $AppSources = @(Get-ChildItem -Path $SrcDir -Filter '*.c' -File | Sort-Object Name)
+}
 
 $TusbSources = @(
     (Join-Path $TusbDir 'src\tusb.c'),
@@ -373,10 +486,54 @@ if ($R60Modes) { $CommonFlags += '-DR60_MODES=1' }
 if ($R61Modes) { $CommonFlags += '-DR61_MODES=1' }
 if ($R62Modes) { $CommonFlags += '-DR62_MODES=1' }
 if ($R63Modes) { $CommonFlags += '-DR63_MODES=1' }
+if ($R64Modes) { $CommonFlags += '-DR64_MODES=1' }
+if ($R65Modes) { $CommonFlags += '-DR65_MODES=1' }
+if ($R66Modes) { $CommonFlags += '-DR66_MODES=1' }
+if ($R67Modes) { $CommonFlags += '-DR67_MODES=1' }
+if ($R68Modes) { $CommonFlags += '-DR68_MODES=1' }
+if ($R69Modes) { $CommonFlags += '-DR69_MODES=1' }
+if ($R70Modes) { $CommonFlags += '-DR70_MODES=1' }
+if ($R71Modes) { $CommonFlags += '-DR71_MODES=1' }
+if ($R72Modes) { $CommonFlags += '-DR72_MODES=1' }
+if ($R73Modes) { $CommonFlags += '-DR73_MODES=1' }
+if ($R75Modes) { $CommonFlags += '-DR75_MODES=1' }
+if ($R75Dwell) { $CommonFlags += '-DR75_DWELL=1' }
+if ($R76Modes) { $CommonFlags += '-DR76_MODES=1' }
+if ($R77Modes) { $CommonFlags += '-DR77_MODES=1' }
+if ($R78Modes) { $CommonFlags += '-DR78_MODES=1' }
+if ($R79Modes) { $CommonFlags += '-DR79_MODES=1' }
+if ($R80Modes) { $CommonFlags += '-DR80_MODES=1' }
+if ($R81Modes) { $CommonFlags += '-DR81_MODES=1' }
+if ($R82Modes) { $CommonFlags += '-DR82_MODES=1' }
+if ($R83Modes) { $CommonFlags += '-DR83_MODES=1' }
+if ($R84Modes) { $CommonFlags += '-DR84_MODES=1' }
+if ($R85Modes) { $CommonFlags += '-DR85_MODES=1' }
+if ($R86Modes) { $CommonFlags += '-DR86_MODES=1' }
+if ($R87Modes) { $CommonFlags += '-DR87_MODES=1' }
+if ($R87bModes) { $CommonFlags += '-DR87B_MODES=1' }
+if ($R87cModes) { $CommonFlags += '-DR87C_MODES=1' }
+if ($R87dModes) { $CommonFlags += '-DR87D_MODES=1' }
+if ($R88Modes) { $CommonFlags += '-DR88_MODES=1' }
+if ($R88bModes) { $CommonFlags += '-DR88B_MODES=1' }
+if ($R88cModes) { $CommonFlags += '-DR88C_MODES=1' }
+if ($WebConfig) { $CommonFlags += '-DWEBCFG=1' }
+if ($R91Rotate) { $CommonFlags += '-DR91_MODES=1' }
+if ($R92Modes) { $CommonFlags += '-DR92_MODES=1' }
+if ($R90Rotate) { $CommonFlags += '-DR90_MODES=1'; $CommonFlags += '-DR90_ROTATE=1' } elseif ($R90Mode -ge 0) { $CommonFlags += '-DR90_MODES=1'; $CommonFlags += "-DR90_FIXED=$R90Mode" }
 if ($NoR55Aux) { $CommonFlags += '-DR55_AUX=0' }
+if ($Profile -eq 'v3') {
+    $CommonFlags += '-DCPU_HZ=96000000UL'
+    $CommonFlags += '-DFAST_EP1=1'
+    $CommonFlags += '-DLOOP_MODES=1'
+    $CommonFlags += '-DSTOCK_IDENTITY=1'
+    $CommonFlags += ('-DSERIAL_NUMBER=' + $(if ($SerialNumber -ne 0) { $SerialNumber } else { 20210233 }))
+    $CommonFlags += ('-DV3_MODE_FIXED=' + $V3Mode)
+    if ($V3Pressure) { $CommonFlags += '-DV3_PRESSURE=1' }
+}
 
 $IncludeFlags = @(
     '-I', $SrcDir,
+    '-I', (Join-Path $FirmwareRoot 'v3'),
     '-I', (Join-Path $TusbDir 'src')
 )
 
@@ -488,4 +645,5 @@ Write-Host ("Flash window:   0x{0:X8}..0x{1:X8} ({2} bytes)" -f $AppFlashBase, $
 Write-Host ("SHA-256:        {0}" -f $hash)
 Write-Host ("Artifacts:      {0}" -f $BuildDir)
 Write-Host ''
-Write-Host ('Build OK. Run tools\verify_image.py build\' + $Prefix + '.elf to validate the image.')
+Write-Host ('Build OK. Run ..\tools\verify_image.py build\' + $Prefix + '.elf to validate the image.')
+

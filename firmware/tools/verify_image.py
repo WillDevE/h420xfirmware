@@ -398,7 +398,15 @@ def verify(elf_path: Path, bin_path: Path, expected_bcd: int = 0x0112) -> int:
                  f"bMaxPower is {max_power * 2} mA (stock value)")
 
     full_config = elf.read(config_addr, total_len)
-    report.check(full_config == CONFIG_DESCRIPTOR,
+    expected_config = CONFIG_DESCRIPTOR
+    if WEBCFG:
+        # -WebConfig: only the vendor interface's report descriptor length changes (18 -> 28).
+        i = bytes(CONFIG_DESCRIPTOR).index(bytes([9, 0x21, 0x10, 0x01, 0, 1, 0x22, 18, 0]))
+        expected_config = bytearray(CONFIG_DESCRIPTOR)
+        expected_config[i + 7] = 28
+        expected_config = bytes(expected_config)
+        print("  (WebConfig: vendor report descriptor length 28 expected)")
+    report.check(full_config == expected_config,
                  "configuration descriptor is byte-identical to the stock contract")
     descriptors = parse_descriptor_tlv(full_config)
     report.check(descriptors[0][0] == 2, "configuration descriptor comes first")
@@ -410,7 +418,7 @@ def verify(elf_path: Path, bin_path: Path, expected_bcd: int = 0x0112) -> int:
 
     expected = [
         # (interface, endpoint, packet size, interval, report length symbol)
-        (0, 0x81, 64, 1, "h420x_report_vendor", 18),
+        (0, 0x81, 64, 1, "h420x_report_vendor", 28 if WEBCFG else 18),
         (1, 0x82, 16, 1, "h420x_report_digitizer", 93),
         (2, 0x83, 64, 8, "h420x_report_keyboard", 40),
     ]
@@ -455,6 +463,11 @@ def verify(elf_path: Path, bin_path: Path, expected_bcd: int = 0x0112) -> int:
         "digitizer": ("h420x_report_digitizer", DIGITIZER_REPORT_DESCRIPTOR),
         "keyboard": ("h420x_report_keyboard", KEYBOARD_REPORT_DESCRIPTOR),
     }
+    if WEBCFG:
+        # Settings feature report (ID 9, 48 bytes) inside the vendor collection, before End Collection.
+        v = bytes(VENDOR_REPORT_DESCRIPTOR)
+        report_symbols["vendor"] = ("h420x_report_vendor",
+                                    v[:-1] + bytes([0x85, 9, 0x75, 8, 0x95, 48, 0x09, 0x02, 0xB1, 0x02]) + v[-1:])
     for name, (symbol, canonical) in report_symbols.items():
         address = elf.symbol(symbol)
         size = elf.symbols[symbol]["size"]
@@ -508,6 +521,36 @@ def verify(elf_path: Path, bin_path: Path, expected_bcd: int = 0x0112) -> int:
     return 0 if report.failed == 0 else 1
 
 
+def verify_r64_table(elf_path: Path) -> None:
+    """Additional experiment checks, independent of the 96 USB/image checks."""
+    elf = Elf32(elf_path)
+    address = elf.symbol('loop_defs')
+    size = elf.symbols['loop_defs']['size']
+    if 'pen_probe_begin' not in elf.symbols:
+        # Fixed row 1 deliberately compiles the complete RC7 binary path.
+        assert size == 8 * 42, ('RC7 control row size', size)
+        return
+    assert size == 8 * 46, ('R64 row size', size)
+    rows = [elf.read(address + i * 46, 46) for i in range(8)]
+    common = bytes.fromhex(
+        '1c 02 01 00 01 00 01 11 01 09 00 00 d8 0f d4 01 '
+        '00 00 84 03 01 08 00 00 00 00 00 00 04 01 51 01 '
+        '00 00 8b 00 01 00 fa 00 e0 2e')
+    want = [(0,1,0), (5,1,0), (5,2,0), (3,1,0), (1,1,0), (5,1,1), (0,1,0)]
+    for mode, fields in enumerate(want, 1):
+        expected = bytearray(common)
+        if fields[0]:
+            expected[9] = 0   # Position follows the tracked bin.
+        assert rows[mode][:42] == expected, ('R64 analog/tracker row', mode)
+        assert rows[mode][42:45] == bytes(fields), ('R64 probe row', mode)
+    assert rows[1] == rows[7], 'R64 repeated control differs'
+    assert rows[0][0] == 29 and rows[0][22] == 0, 'HOOK learner must be off'
+    assert not any(name.startswith('tracker_r61') for name in elf.symbols), 'learner code present'
+
+
+WEBCFG = False
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
@@ -526,10 +569,23 @@ def main() -> int:
         default=0x0112,
         help="expected bcdDevice (default 0x0112; use 0x0113 for the cache-bust image)",
     )
+    parser.add_argument('--webcfg', action='store_true',
+                        help='image built with -WebConfig (vendor settings feature report ID 9)')
+    parser.add_argument('--r64-table', action='store_true',
+                        help='also check the R64 E1 rows (or the fixed RC7 control)')
     args = parser.parse_args()
+    global WEBCFG
+    WEBCFG = args.webcfg
 
     try:
-        return verify(args.elf.resolve(), args.bin.resolve(), args.bcd_device)
+        result = verify(args.elf.resolve(), args.bin.resolve(), args.bcd_device)
+        if args.r64_table:
+            verify_r64_table(args.elf.resolve())
+            print('R64 table: PASS (additional to the image checks)')
+        return result
+    except AssertionError as error:
+        print(f'FAIL  R64 table: {error}')
+        return 1
     except CheckFailed as error:
         print(f"FAIL  {error}")
         return 1

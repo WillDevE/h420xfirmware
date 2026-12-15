@@ -25,6 +25,7 @@
  */
 #include "tusb.h"
 #include "usb_descriptors.h"
+#include "webcfg.h"
 
 #ifndef STOCK_IDENTITY
 #define STOCK_IDENTITY 0   /* build.ps1 -StockIdentity: stock H420X strings/serial */
@@ -50,7 +51,7 @@
 
 _Static_assert(CONFIG_TOTAL_LEN == 84, "stock configuration descriptor is 84 bytes");
 _Static_assert(sizeof(h420x_device_descriptor) == 18, "device descriptor is 18 bytes");
-_Static_assert(sizeof(h420x_report_vendor) == 18, "vendor report descriptor is 18 bytes");
+_Static_assert(sizeof(h420x_report_vendor) == VENDOR_REPORT_DESC_LEN, "vendor report descriptor length");
 _Static_assert(sizeof(h420x_report_digitizer) == 93, "digitizer report descriptor is 93 bytes");
 _Static_assert(sizeof(h420x_report_keyboard) == 40, "keyboard report descriptor is 40 bytes");
 
@@ -158,7 +159,7 @@ const uint8_t h420x_config_descriptor[CONFIG_TOTAL_LEN] = {
  *   [6..7] pressure little-endian
  *   [8..11] auxiliary
  */
-const uint8_t h420x_report_vendor[18] = {
+const uint8_t h420x_report_vendor[VENDOR_REPORT_DESC_LEN] = {
     0x06, 0x00, 0xFF,     /* Usage Page (Vendor-Defined 0xFF00)   */
     0x09, 0x01,           /* Usage (0x01)                         */
     0xA1, 0x01,           /* Collection (Application)             */
@@ -167,6 +168,15 @@ const uint8_t h420x_report_vendor[18] = {
     0x95, 0x01,           /*   Report Count (1)                   */
     0x09, 0x01,           /*   Usage (0x01)                       */
     0x81, 0x02,           /*   Input (Data,Var,Abs)               */
+#if WEBCFG
+    /* Settings for the web configuration page (WebHID), same collection so
+     * the vendor input report and its device node are unchanged. */
+    0x85, WEBCFG_REPORT_ID, /*   Report ID (9)                    */
+    0x75, 0x08,           /*   Report Size (8)                    */
+    0x95, WEBCFG_REPORT_LEN, /*  Report Count (48)                */
+    0x09, 0x02,           /*   Usage (0x02)                       */
+    0xB1, 0x02,           /*   Feature (Data,Var,Abs)             */
+#endif
     0xC0,                 /* End Collection                       */
 };
 
@@ -269,6 +279,11 @@ uint8_t const *tud_hid_descriptor_report_cb(uint8_t instance) {
 uint16_t tud_hid_get_report_cb(uint8_t instance, uint8_t report_id,
                                hid_report_type_t report_type, uint8_t *buffer,
                                uint16_t reqlen) {
+#if WEBCFG
+  if (instance == 0U && report_id == WEBCFG_REPORT_ID && report_type == HID_REPORT_TYPE_FEATURE) {
+    return webcfg_get_report(buffer, reqlen);
+  }
+#endif
   (void)instance;
   (void)report_id;
   (void)report_type;
@@ -280,6 +295,12 @@ uint16_t tud_hid_get_report_cb(uint8_t instance, uint8_t report_id,
 void tud_hid_set_report_cb(uint8_t instance, uint8_t report_id,
                            hid_report_type_t report_type,
                            uint8_t const *buffer, uint16_t bufsize) {
+#if WEBCFG
+  if (instance == 0U && report_id == WEBCFG_REPORT_ID && report_type == HID_REPORT_TYPE_FEATURE) {
+    webcfg_set_report(buffer, bufsize);
+    return;
+  }
+#endif
   (void)instance;
   (void)report_id;
   (void)report_type;

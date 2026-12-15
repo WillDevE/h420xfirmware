@@ -44,7 +44,7 @@ jobs:
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
-          ./firmware/build.ps1 -Clean -Profile rhythm900 -Robust -EdgeExt -Scan1kModes -AxisGapModes -LoopMode 1 -LoopArm -Release -CadReset 256 -ReadGap 50 -StockIdentity -SerialNumber 20210233 -LateConnect -QuietHeartbeat -FastEp1 -R63Modes -NoR55Aux
+          ./firmware/build.ps1 -Clean -Profile v3 -V3Mode 3 -V3Pressure
 
       - name: Verify image (96 checks)
         shell: pwsh
@@ -60,7 +60,7 @@ jobs:
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
-          $want = '7543ef7d1eb68658e2959ca1c966f1ad8d11402f9e4d5985d55c9740bebd51a5'
+          $want = '4fed55d9448bda25b71d5f2c9588abf25db79062696925a94b0f8f192a3933e7'
           $app = Get-ChildItem firmware/build/*_app.bin | Select-Object -First 1
           if (-not $app) { throw 'Build output not found' }
           $hash = (Get-FileHash -Algorithm SHA256 -Path $app.FullName).Hash.ToLowerInvariant()
@@ -131,18 +131,16 @@ jobs:
           $imageHash = (Get-FileHash -Algorithm SHA256 -Path 'rhythm1000.bin').Hash.ToLowerInvariant()
           $zipHash = (Get-FileHash -Algorithm SHA256 -Path 'H420X-Flasher.zip').Hash.ToLowerInvariant()
           $notes = @(
-            'Final 1000 Hz cursor-only firmware for the Huion H420X.',
+            '1000 Hz clean-room firmware for the Huion H420X — now with 1000 Hz raw aim, 1000 Hz pressure/tapping, 1000 Hz side buttons, and lower whole-tablet jitter.',
             '',
             '**Download `H420X-Flasher.zip`.** It has the flasher and the firmware image inside; see the README for the steps.',
             '',
-            'v2.0.2 is a flasher fix only; the firmware image is the same as v2.0.1. The flasher now supports tablets that still have Huion''s older stock firmware HUION_T210_210611 (32,052 bytes), which used to stop it with "Unexpected data after the application area". That firmware is backed up and restored whole.',
-            '',
-            'v2.0.1 removes the bands that circles showed at every Y coil boundary and hands over to the next coil where the two coils read equal. Nothing in the image adapts: the same coil readings always give the same position.',
-            '',
-            '- 999.9 Hz on the test bench, with no dropped reports and no report gaps over 1.5 ms (v2.0.1: about 50,000 reports in circles; v2.0.0, same reads: about 214,000).',
-            '- Steady jitter over 9 tablet positions: X 1.82 / Y 2.28 units RMS (1 unit is about 0.005 mm), measured on v2.0.0, which uses the same reads.',
-            '- Known limit: a small step (about 0.2 mm) remains at each X coil boundary; see Limits and TODO in the README.',
-            '- Raw same-frame position: no filtering, smoothing or added delay. No pressure, tip or pen buttons.',
+            '### New in v3.0.0',
+            '- **1000 Hz raw aim (zero smoothing, lower jitter):** Symmetric 7-read 28p sensing with pre-dwell grid alignment, 4x 14-bit hardware oversampling, and unused clocks/peripherals disabled (`IRC8M`/`IRC28M`/`IRC48M`/`TIMER1`/`USART0`), with `0/0` coil-seam jumps in hover and contact circles.',
+            '- **1000 Hz tapping & pressure (0..8191, zero plug-in ritual):** Constant `505.3 kHz` tail probe with boot opposite-corner floor calibration, clean hysteresis (`0` hover false clicks across all 5 zones + hover circles + buttons), and a smooth `x^1.35` pressure curve reaching full `8191` (`0` splits / `0` drops). Aim/position remains 100% raw and unfiltered.',
+            '- **1000 Hz Upper & Lower side buttons:** Event-driven 3-band switching (`4-6 ms`) with curvature tear guard (`0/0` transition spikes) and quadrature step timing for smooth button-held circles.',
+            '- **Known limitation:** While either pen side button is held down, the pre-button tip/pressure state is held steady (preventing hover-button false clicks and mid-stroke drops); live 1000 Hz pressure resumes immediately on button release.',
+            '- **Flasher:** Retains v2.0.2 support for Huion stock `HUION_T210_210611` (32,052 bytes) in addition to `HUION_T223_220707`.',
             '',
             "``rhythm1000.bin`` SHA-256: ``$imageHash``",
             "``H420X-Flasher.zip`` SHA-256: ``$zipHash``",
@@ -165,6 +163,7 @@ jobs:
         run: |
           $ErrorActionPreference = 'Stop'
           $legacy = @(
+            @{ Tag = 'v2.0.2'; Keep = 'H420X-Flasher.zip' },
             @{ Tag = 'v2.0.1'; Keep = 'H420X-Flasher.zip' },
             @{ Tag = 'v2.0.0'; Keep = 'H420X-Flasher.zip' },
             @{ Tag = 'v1.0.3'; Keep = 'H420X-Flasher-v1.0.3.zip' },
