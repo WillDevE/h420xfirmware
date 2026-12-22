@@ -60,7 +60,7 @@ jobs:
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
-          $want = '4fed55d9448bda25b71d5f2c9588abf25db79062696925a94b0f8f192a3933e7'
+          $want = '320f0f3731529f23df74298bba1e9fc3d4d703115420f409ead03fe76f951928'
           $app = Get-ChildItem firmware/build/*_app.bin | Select-Object -First 1
           if (-not $app) { throw 'Build output not found' }
           $hash = (Get-FileHash -Algorithm SHA256 -Path $app.FullName).Hash.ToLowerInvariant()
@@ -131,16 +131,15 @@ jobs:
           $imageHash = (Get-FileHash -Algorithm SHA256 -Path 'rhythm1000.bin').Hash.ToLowerInvariant()
           $zipHash = (Get-FileHash -Algorithm SHA256 -Path 'H420X-Flasher.zip').Hash.ToLowerInvariant()
           $notes = @(
-            '1000 Hz clean-room firmware for the Huion H420X — now with 1000 Hz raw aim, 1000 Hz pressure/tapping, 1000 Hz side buttons, and lower whole-tablet jitter.',
+            '1000 Hz clean-room firmware for the Huion H420X: raw aim, pressure, tapping and side buttons.',
             '',
             '**Download `H420X-Flasher.zip`.** It has the flasher and the firmware image inside; see the README for the steps.',
             '',
-            '### New in v3.0.0',
-            '- **1000 Hz raw aim (zero smoothing, lower jitter):** Symmetric 7-read 28p sensing with pre-dwell grid alignment, 4x 14-bit hardware oversampling, and unused clocks/peripherals disabled (`IRC8M`/`IRC28M`/`IRC48M`/`TIMER1`/`USART0`), with `0/0` coil-seam jumps in hover and contact circles.',
-            '- **1000 Hz tapping & pressure (0..8191, zero plug-in ritual):** Constant `505.3 kHz` tail probe with boot opposite-corner floor calibration, clean hysteresis (`0` hover false clicks across all 5 zones + hover circles + buttons), and a smooth `x^1.35` pressure curve reaching full `8191` (`0` splits / `0` drops). Aim/position remains 100% raw and unfiltered.',
-            '- **1000 Hz Upper & Lower side buttons:** Event-driven 3-band switching (`4-6 ms`) with curvature tear guard (`0/0` transition spikes) and quadrature step timing for smooth button-held circles.',
-            '- **Known limitation:** While either pen side button is held down, the pre-button tip/pressure state is held steady (preventing hover-button false clicks and mid-stroke drops); live 1000 Hz pressure resumes immediately on button release.',
-            '- **Flasher:** Retains v2.0.2 support for Huion stock `HUION_T210_210611` (32,052 bytes) in addition to `HUION_T223_220707`.',
+            '### New in v3.0.1',
+            '- **Smaller steps at coil crossings.** Typical steps in circles went from about 0.10 mm (X) and 0.12-0.18 mm (Y) in v3.0.0 to 0.03-0.08 mm (X) and 0.02-0.04 mm (Y). Small X steps can still show in some circles.',
+            '- **Slightly lower still-pen jitter.** New read timing cancels an interference tone, and the position formula measures the pen field with less noise between coils.',
+            '- Still raw: every position comes from a single report, with no smoothing, no learning and no added delay. Pressure, tapping and side buttons work as in v3.0.0.',
+            '- **Known limits:** very light pressure can read a bit higher than slightly firmer pressure. While a side button is held, pressure is held steady and the new crossing correction is off.',
             '',
             "``rhythm1000.bin`` SHA-256: ``$imageHash``",
             "``H420X-Flasher.zip`` SHA-256: ``$zipHash``",
@@ -163,6 +162,7 @@ jobs:
         run: |
           $ErrorActionPreference = 'Stop'
           $legacy = @(
+            @{ Tag = 'v3.0.0'; Keep = 'H420X-Flasher.zip' },
             @{ Tag = 'v2.0.2'; Keep = 'H420X-Flasher.zip' },
             @{ Tag = 'v2.0.1'; Keep = 'H420X-Flasher.zip' },
             @{ Tag = 'v2.0.0'; Keep = 'H420X-Flasher.zip' },

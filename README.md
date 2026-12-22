@@ -7,7 +7,7 @@ low-latency rhythm-game (ozu) aim. It's not a patched Huion image and doesn't co
 any Huion application code. The stock 16 KB bootloader and its DFU recovery path
 are left alone, so you can always recover the tablet (pls dont flash over it manually or its joever).
 
-This is the **v3.0.0 1000 Hz build**: raw unfiltered 1000 Hz aim, 1000 Hz pressure & tapping, and 1000 Hz pen side buttons in one download. Older
+This is the **v3.0.1 1000 Hz build**: raw unfiltered 1000 Hz aim, 1000 Hz pressure & tapping, and 1000 Hz pen side buttons in one download. Older
 images are kept as [legacy](#legacy-images).
 
 [Flash it](#flash-it) · [What it is](#what-is-all-of-this) · [How it is made](#how-it-is-made) ·
@@ -31,23 +31,33 @@ The zip contains `flash.bat`, `flash.ps1`, `firmware\rhythm1000.bin`, the
 GigaDevice instructions, and a `SHA256SUMS.txt`. The image hash is:
 
 ```
-4fed55d9448bda25b71d5f2c9588abf25db79062696925a94b0f8f192a3933e7  rhythm1000.bin
+320f0f3731529f23df74298bba1e9fc3d4d703115420f409ead03fe76f951928  rhythm1000.bin
 ```
 
 The flasher checks it again before writing.
 
 ### What you get
 
-| | `rhythm1000.bin` (v3.0.0) |
+| | `rhythm1000.bin` (v3.0.1) |
 |---|---|
 | Bench report rate | 1000.0 Hz |
-| Dropped reports | none (0 drops across 165,882 verified packets) |
+| Dropped reports | none (v3.0.0: 0 drops across 165,882 verified packets, same USB code) |
 | Report gaps over 1.5 ms | none in steady/circles/pressure |
-| Steady jitter | Lower than v2.0.1 (4x 14-bit ADC oversampling + pre-dwell grid alignment) |
+| Steady jitter | about 0.009 mm average on tabletfirmware.com (varies with pen placement) |
 | Pressure / tip | 1000 Hz, 0..8191, 0 hover false clicks, zero plug-in calibration ritual |
 | Pen side buttons | 1000 Hz Upper & Lower (`4-6 ms` switch, 0 transition spikes) |
 
 Aim/position is 100% raw and same-frame, with no smoothing or added delay.
+
+### New in v3.0.1
+
+- **Smaller steps at coil crossings.** Typical steps in circles went from about
+  0.10 mm (X) and 0.12-0.18 mm (Y) in v3.0.0 to 0.03-0.08 mm (X) and
+  0.02-0.04 mm (Y).
+- **Slightly lower still-pen jitter.** New read timing cancels an interference tone, and the
+  position formula measures the pen field with less noise between coils.
+- Every position still comes from a single report: no smoothing, no learning, no
+  added delay.
 
 ### New in v3.0.0
 
@@ -55,7 +65,7 @@ Aim/position is 100% raw and same-frame, with no smoothing or added delay.
   sensing engine (`firmware/v3/`) with 4x 14-bit hardware ADC oversampling,
   pre-dwell cycle-exact grid alignment (eliminating the 67.5 Hz Y beat), and
   unused clocks/peripherals disabled (`IRC8M`, `IRC28M`, `IRC48M`, `TIMER1`,
-  `USART0`), with `0/0` coil seam jumps in hover and contact circles.
+  `USART0`).
 - **1000 Hz tapping & pressure (0..8191).** Constant `505.3 kHz` tail probe with
   automatic boot opposite-corner floor calibration, clean hysteresis (`0` hover
   false clicks across all 5 zones, hover circles, and buttons), and a smooth
@@ -122,7 +132,7 @@ This is firmware for the h420x focused on rhythm games. The short version:
   drifting against it. The next report goes straight to the USB hardware, which
   is what got rid of the dropped reports.
 - **Seven reads per frame**: one Y prep read that's thrown away but keeps the
-  pen charged up, then three Y and three X, each with 28 excitation pulses and
+  pen charged up, then three Y and three X, each with 25 excitation pulses and
   a long ADC sample window. Every read lands on an exact CPU cycle.
 - **Stock USB identity.** VID/PID `256C:0064`, manufacturer `HUION`, product
   `Huion Tablet_H420X`, report ID 8. OpenTabletDriver and WebHID just see a
@@ -162,7 +172,7 @@ There's no firmware binary in the repo. The workflow in
 3. runs the 96-check verifier (ELF, USB descriptors, HID report descriptor,
    vector table and DFU padding),
 4. asserts the image's SHA-256 is exactly
-   `4fed55d9448bda25b71d5f2c9588abf25db79062696925a94b0f8f192a3933e7`,
+   `320f0f3731529f23df74298bba1e9fc3d4d703115420f409ead03fe76f951928`,
    the one tested on hardware,
 5. assembles the user-facing `H420X-Flasher.zip` (flasher + image +
    README/hashes),
@@ -196,7 +206,7 @@ I had a personal test bench thing help me with trying to get it stable and colle
 The last rounds were about getting a true 1000 Hz with no dropped reports, then
 shaving the jitter down at the source: frames locked to the USB poll,
 cycle-exact read timing, keeping the Y prep read steady, and a sweep of the
-excitation pulse count that landed on 28.
+excitation pulse count that landed on 28 (v3.0.1 uses 25, with new read timing).
 
 The final check ran the image on a 9-point steady test and circles: 999.9 Hz, no
 dropped reports and no report gaps over 1.5 ms in about 214,000 reports.
@@ -216,6 +226,7 @@ marked Legacy, and its source is in that release's tag.
 |---|---|---|---|
 | `rhythm1000.bin` (v1.0.x stable) | `00d11f9e…` | ~979 Hz | ~2.1 %, in short runs |
 | `rhythm1015-wip.bin` (v1.0.2/v1.0.3 WIP) | `12cdd468…` | ~994 Hz | ~0.56 %, scattered |
+| `rhythm1000.bin` (v3.0.0) | `4fed55d9…` | 1000.0 Hz | none (larger steps at coil crossings) |
 | `rhythm1000.bin` (v2.0.1 / v2.0.2) | `7543ef7d…` | 999.9 Hz | none (cursor-only, 0.014 mm jitter) |
 | `rhythm1000.bin` (v2.0.0) | `08bbedc4…` | 999.9 Hz | none |
 
@@ -230,6 +241,10 @@ What's not done yet:
   is held down, the pre-button tip and pressure state is held steady (preventing
   hover-button false clicks and mid-stroke drops to 0). Live 1000 Hz pressure
   resumes immediately on button release.
+- **Small steps at coil crossings.** Mostly in X, typically 0.03-0.08 mm. The
+  correction is off while a side button is held.
+- **Light pressure bump.** A very light touch can read a bit higher than a slightly
+  firmer one.
 - **Slight stationary press drift.** Pressing hard in place can shift the cursor
   ~0.4–0.65 mm over the full pressure sweep (still smaller than v2.0.1); this is
   a fundamental 1000 µs 7-read trade-off to keep low jitter and continuous

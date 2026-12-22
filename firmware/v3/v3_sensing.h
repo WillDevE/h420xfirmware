@@ -11,6 +11,15 @@
 
 #define V3_MODE_COUNT 4U
 
+/* Normal-band read step: 25 pulses, 11958 cycles. That is 3 excitation periods shorter than
+ * v3.0.0 with the same pen-ring phase, settle and aperture. An interference tone that used to
+ * alternate sign from read to read now lands in phase on all three coils, where the fit
+ * cancels it. The tail offset keeps the burst-end-to-probe delay of v3.0.0 plus one ring
+ * period. */
+#define V3_B0_PULSES    25U
+#define V3_B0_STEP      11958U
+#define V3_B0_TAIL_OFF  13244U
+
 /* Active pen frequency band (0 = normal/tip, 1 = upper button, 2 = lower button). */
 #define V3_BAND_NORMAL 0U
 #define V3_BAND_UPPER  1U

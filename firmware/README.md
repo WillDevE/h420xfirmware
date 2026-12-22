@@ -56,7 +56,7 @@ python firmware/tools/verify_image.py `
 ```
 
 Expected: `96 passed, 0 failed`, 32,000-byte payload, SHA-256
-`4fed55d9448bda25b71d5f2c9588abf25db79062696925a94b0f8f192a3933e7`.
+`320f0f3731529f23df74298bba1e9fc3d4d703115420f409ead03fe76f951928`.
 
 The verifier does not use the firmware sources or linker map. It parses the ELF,
 reconstructs the loadable image, and checks the boot contract, USB descriptors,
@@ -70,7 +70,7 @@ HID report descriptors and DFU padding directly.
 2. runs the build above,
 3. runs the verifier,
 4. fails unless the finished image hash is
-   `4fed55d9448bda25b71d5f2c9588abf25db79062696925a94b0f8f192a3933e7`,
+   `320f0f3731529f23df74298bba1e9fc3d4d703115420f409ead03fe76f951928`,
 5. assembles `H420X-Flasher.zip` (flasher + built image + README/hashes),
 6. uploads the zip as an artifact and, on a version tag, attaches it to the
    GitHub release.

@@ -39,7 +39,7 @@
  *   Band 2: 12p @ T=198 (484.8 kHz, ABOVE 475.2 kHz), off=13268 (destructive hover null, rises on press) */
 #define V3_TAIL_PULSES          12U
 #define V3_TAIL_ADC1_CYC        1440U    /* 15.00 us hardware-proven integration aperture */
-#define V3_TAIL_AFTER_X3_DEF    13288U   /* Band 0 constant cycle-exact offset (mod 4 == 0) */
+#define V3_TAIL_AFTER_X3_DEF    V3_B0_TAIL_OFF   /* Band 0 constant cycle-exact offset (mod 4 == 0) */
 #define V3_TAIL_WORK_CYC        5140U    /* 53.54 us at T=182 (+13 cyc per extra period cyc) */
 #define V3_TAIL_IN_RESERVE_CYC  480U     /* 5.0 us reserve before next IN */
 
@@ -58,7 +58,7 @@ typedef struct {
 
 static const v3_band_cfg_t band_table[V3_BAND_COUNT] = {
   /* 0: Normal (516.1 kHz, tail 505.3 kHz): symmetric 7-read 28p ALL-7 (0 circle seam jumps!) */
-  { 186U, 190U, 190U, 28U, 28U, 12516U, 12516U },
+  { 186U, 190U, 190U, V3_B0_PULSES, V3_B0_PULSES, V3_B0_STEP, V3_B0_STEP },
   /* 1: Upper side button (494.8 kHz): symmetric 24p ALL-7, step%194=56 (0.289 quadrature -> 0 seam ping-pong) */
   { 194U, 190U, 190U, 24U, 24U, 12084U, 12084U },
   /* 2: Lower side button (475.2 kHz): symmetric 22p ALL-7, step%202=58 (0.287 quadrature -> 0 seam ping-pong) */

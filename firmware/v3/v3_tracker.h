@@ -2,10 +2,11 @@
  * H420X v3 clean deterministic three-coil log-domain tracker.
  *
  * Same-frame fit only: no smoothing, no filtering, no online learners.
- * Matches RC7 (v2.0.1) geometry and constants:
+ * Geometry and constants:
  *   - Edge extension: X 2..18, Y 2..12
- *   - Ownership hysteresis: 1/256 (continuous handoff at equal-amplitude boundary)
- *   - Odd cubic correction: X = 0, Y = 12000
+ *   - Ownership hysteresis: 1/64 (stops boundary ping-pong)
+ *   - Odd cubic correction: X = 18000, Y = 12000
+ *   - Fixed edge corrections for X and Y from the same report's reads
  *
  * SPDX-License-Identifier: GPL-3.0-or-later
  */

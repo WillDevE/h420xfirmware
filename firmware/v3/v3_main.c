@@ -339,7 +339,7 @@ int main(void) {
      *   - Band 1: 505.3 kHz (ABOVE 494.8 kHz) @ off=13320 (destructive hover null, rises on press)
      *   - Band 2: 484.8 kHz (ABOVE 475.2 kHz) @ off=13268 (destructive hover null, rises on press) */
     {
-      v3_sensing_set_tail_offset((cur_b == V3_BAND_NORMAL) ? 13288U
+      v3_sensing_set_tail_offset((cur_b == V3_BAND_NORMAL) ? V3_B0_TAIL_OFF
                                : ((cur_b == V3_BAND_UPPER) ? 13320U : 13268U));
       const uint32_t p_cyc = (uint32_t)v3_sensing_probe_hi_period(cur_b);
       const uint16_t tail = v3_sensing_tail_probe(tracker.center[0], tracker.center[1],
@@ -412,6 +412,10 @@ int main(void) {
           }
           if (p_tip) {
             uint32_t ex = (p_q10 > off_thr) ? (uint32_t)(p_q10 - off_thr) : 0U;
+            /* With the 25-pulse read step the scalar still reads ~187 in light contact but
+             * only ~293 at a hard press (356 is full scale). Keep the light end as it is and
+             * stretch the part above 187 so that 293 reaches full scale. */
+            if (ex > 87U) ex += ((ex - 87U) * 19U) >> 5;
             if (ex > full_ex) ex = full_ex;
             const uint32_t p_lin = (ex * 8063U) / full_ex;
             uint32_t raw_p = 128U + ((p_lin + (p_lin * p_lin) / 8063U) >> 1);

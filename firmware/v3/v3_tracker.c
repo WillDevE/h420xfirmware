@@ -4,11 +4,12 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 #include "v3_tracker.h"
+#include "v3_sensing.h"
 
 #define HYST_SHIFT     6U      /* 1/64 ownership hysteresis (stops boundary ping-pong) */
 #define DEFER_SHIFT    2U      /* re-read immediately if neighbor > 125% center */
 #define WEAK_PEAK_BASE 150U
-#define CUBIC_K_X      0
+#define CUBIC_K_X      18000   /* removes a 22-25 unit coil-periodic X error */
 #define CUBIC_K_Y      12000
 #define LOG_NUM_LIMIT  (1 << 20)
 
@@ -26,7 +27,8 @@ static const uint16_t log2_frac[65] = {
     59434, 60219, 60997, 61769, 62534, 63294, 64047, 64794, 0,
 };
 
-static int32_t log2q(uint32_t a) {
+static inline __attribute__((always_inline))   /* saves the call overhead before the probe */
+int32_t log2q(uint32_t a) {
   unsigned n = 31U - (unsigned)__builtin_clz(a | 1U);
   uint32_t m = (a | 1U) << (31U - n);
   unsigned i = (m >> 25) & 63U;
@@ -51,7 +53,36 @@ static uint8_t peak_index(const uint16_t a[3]) {
   return ((uint32_t)a[2] > (uint32_t)a[0]) ? 2U : 0U;
 }
 
-static int32_t log_position(uint8_t center, const uint16_t a[3],
+/* The log curvature (field width) carries most of the read noise between coils. Signal
+ * strength at the field peak predicts it from the same three reads with far less noise, so
+ * the fit uses 3/4 measured + 1/4 predicted width. Same report only, no stored state.
+ * Fitted on hover and drag circles from four sessions; the correction is limited to 1/32. */
+static const int32_t width_q[2][4] = {
+    { 18233, 8747, 21336, -3442 },
+    { 25412, 8704, 9325, 2353 },
+};
+
+/* 32-bit arithmetic only: the pressure probe follows the fit with a fixed deadline, and a
+ * late probe loses its ring phase (light contact drops out). */
+static inline __attribute__((always_inline)) int32_t blend_width(int32_t w, int32_t num, int32_t lm,
+                                                                 const int32_t q[4]) {
+  if (w < 1024) return w;
+  int32_t u = (num * 1024) / (w >> 5);                   /* offset / pitch, Q16 */
+  if (u > 39322) u = 39322;
+  else if (u < -39322) u = -39322;
+  const int32_t u2 = (u * u) >> 16;
+  const int32_t m = (lm + (((w >> 2) * u2) >> 15) - (12 << 16)) >> 4;   /* Q12 */
+  const int32_t pred = q[0] + ((q[1] * u2) >> 16) + ((q[2] * m) >> 12) +
+                       ((q[3] * ((m * m) >> 14)) >> 10);
+  const int32_t lim = w >> 3;
+  int32_t d = pred - w;
+  if (d > lim) d = lim;
+  else if (d < -lim) d = -lim;
+  return w + (d >> 2);
+}
+
+static inline __attribute__((always_inline))   /* constant pitch and cubic: no divides by pitch */
+int32_t log_position(uint8_t center, const uint16_t a[3],
                             int32_t p, int32_t k) {
   const int32_t ll = log2q(a[0]);
   const int32_t lm = log2q(a[1]);
@@ -63,6 +94,8 @@ static int32_t log_position(uint8_t center, const uint16_t a[3],
   int32_t num = lr - ll;
   if (num > LOG_NUM_LIMIT) num = LOG_NUM_LIMIT;
   else if (num < -LOG_NUM_LIMIT) num = -LOG_NUM_LIMIT;
+
+  if (den > 1) den = 2 * blend_width(den >> 1, num, lm, width_q[(p == 1267) ? 0 : 1]);
 
   int32_t o = (p * num) / den;
   if (o > p) o = p;
@@ -90,11 +123,10 @@ void v3_tracker_unlock(v3_tracker_t *t) {
   t->valid = 0U;
 }
 
+__attribute__((optimize("O3")))   /* speed only: the pressure probe follows with a fixed deadline */
 int v3_tracker_update(v3_tracker_t *t, const uint16_t xa[4], const uint16_t ya[4],
                       uint8_t ovs_gain, int32_t *x_out, int32_t *y_out) {
   const uint16_t *ax[2] = { &xa[1], &ya[1] };
-  const int32_t pitch[2] = { 1267, 1248 };
-  const int32_t cubic[2] = { CUBIC_K_X, CUBIC_K_Y };
   const uint32_t weak_thr = (uint32_t)WEAK_PEAK_BASE * (uint32_t)ovs_gain;
 
   uint8_t next_c[2];
@@ -138,16 +170,41 @@ int v3_tracker_update(v3_tracker_t *t, const uint16_t xa[4], const uint16_t ya[4
     }
     /* Reject flat/empty-floor windows (curvature < ~12000 Q16 -> m^2 < 1.136*l*r).
      * Eliminates ghost tracking on high lift without a hardcoded floor constant. */
-    if ((uint64_t)v[1] * (uint64_t)v[1] * 256ULL <
-        (uint64_t)v[0] * (uint64_t)v[2] * 291ULL) {
+    /* Same test in 32 bits: c < s * 35/256 with c = m^2 - l*r, s = l*r. */
+    const uint32_t s = (uint32_t)v[0] * v[2];
+    const uint32_t m2 = (uint32_t)v[1] * v[1];
+    const uint32_t lim = 35U * (s >> 8) + ((35U * (s & 255U) + 255U) >> 8);
+    if (m2 < s + lim) {
       return -1;
     }
   }
 
   int32_t pos[2];
-  for (unsigned a = 0U; a < 2U; a++) {
-    pos[a] = log_position(t->center[a], ax[a], pitch[a], cubic[a]);
-    t->center[a] = next_c[a];
+  const int32_t mid_x = ((int32_t)t->center[0] - 2) * 1267 + 633;
+  const int32_t mid_y = ((int32_t)t->center[1] - 2) * 1248 + 624;
+  pos[0] = log_position(t->center[0], &xa[1], 1267, CUBIC_K_X);
+  pos[1] = log_position(t->center[1], &ya[1], 1248, CUBIC_K_Y);
+  t->center[0] = next_c[0];
+  t->center[1] = next_c[1];
+  /* Fitted on the normal read timing only, so not applied while a side button is held.
+   * X runs slightly long towards each coil edge, so the next coil took over with a jump back
+   * (24-39 units). Fixed curve measured on hover and drag circles, u = offset / pitch:
+   * d = u * (-24.8 - 26 u - 57.2 uy^2). The uy term is the pen ring left by the last Y read. */
+  if (v3_sensing_band() == V3_BAND_NORMAL) {
+    int32_t u = ((pos[0] - mid_x) * 26483) >> 10;          /* Q15 */
+    int32_t v = ((pos[1] - mid_y) * 26887) >> 10;
+    if (u > 21299) u = 21299; else if (u < -21299) u = -21299;
+    if (v > 21299) v = 21299; else if (v < -21299) v = -21299;
+    const int32_t k = -6349 - ((6656 * u) >> 15) - ((14643 * ((v * v) >> 15)) >> 15);
+    pos[0] += (u * k + (1 << 22)) >> 23;
+    /* The Y edge scale follows the prep / Y centre ratio of this same report (pen resonance), and
+     * grows when the pen is held high: d = uy * (10.4 - 442 (Y0/Y2 - 0.9) + 27.4 (8800 - Y2)/2000).
+     * Both terms are clamped to the measured range. */
+    int32_t p = (int32_t)(((uint32_t)ya[0] << 15) / ya[2]) - 29491;
+    if (p > 3277) p = 3277; else if (p < -2621) p = -2621;
+    int32_t h = 8800 - (int32_t)ya[2];
+    if (h < 0) h = 0; else if (h > 2400) h = 2400;
+    pos[1] += (v * (2662 - ((p * 221) >> 6) + ((h * 7) >> 1)) + (1 << 22)) >> 23;
   }
   if (pos[0] < 0) pos[0] = 0;
   if (pos[0] > 21200) pos[0] = 21200;
@@ -157,3 +214,4 @@ int v3_tracker_update(v3_tracker_t *t, const uint16_t xa[4], const uint16_t ya[4
   *y_out = pos[1];
   return 0;
 }
+

@@ -10,10 +10,11 @@ This folder contains:
 
 What you get
 ------------
-rhythm1000.bin (v3.0.0) is the 1000 Hz full-feature clean-room build: raw
+rhythm1000.bin (v3.0.1) is the 1000 Hz full-feature clean-room build: raw
 same-frame unfiltered aim, 1000 Hz pressure/tapping (0..8191), and 1000 Hz
 Upper/Lower pen side buttons.
-Bench: 1000.0 Hz, 0 dropped reports, 0/0 circle seam jumps, 0 hover false clicks.
+Bench: 1000 Hz, 0 dropped reports, 0 hover false clicks. New in v3.0.1: smaller
+steps at coil crossings and slightly lower still-pen jitter.
 Known note: while a pen side button is held down, pre-button tip/pressure state
 is held steady and resumes live 1000 Hz updates immediately on release.
 

@@ -5,7 +5,7 @@
 # The release zip has its own SHA256SUMS.txt covering the packaged scripts and
 # README. Script hashes are not listed here because Git line-ending conversion
 # makes them checkout-dependent.
-4fed55d9448bda25b71d5f2c9588abf25db79062696925a94b0f8f192a3933e7  rhythm1000.bin
+320f0f3731529f23df74298bba1e9fc3d4d703115420f409ead03fe76f951928  rhythm1000.bin
 
 c97d2a6a94747d2c7532bb98ed447008319c3d74e87d96cdf018b54602a5ad14  gigadevice/GD_DFU_DLL.dll
 9faeaa45e8cc986af56f28350b38238b03c01c355e9564b849604b8d690919c5  gigadevice/vcruntime140.dll
